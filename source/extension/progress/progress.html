@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="progress.css" />
+  <title>YTDL-Kuzalo · Downloading</title>
+</head>
+<body>
+  <header>
+    <h1 id="title">Resolving video...</h1>
+    <div id="meta">
+      <span id="mode-badge" class="badge">—</span>
+      <span id="phase-badge" class="badge badge-muted">Starting</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="progress-bar"><div id="fill" class="progress-fill"></div></div>
+    <div id="stats">
+      <span id="percent">0%</span>
+      <span id="speed">— MB/s</span>
+      <span id="eta">ETA —</span>
+    </div>
+
+    <div id="warning" class="warning">
+      <strong>To cancel the download, close this window.</strong><br>
+      Otherwise leave it open until the download is complete.
+    </div>
+
+    <div id="result" class="result hidden">
+      <div id="result-title" class="result-title">Done</div>
+      <div id="result-path" class="result-path"></div>
+      <div class="result-actions">
+        <button id="open-folder-btn" type="button" class="btn btn-primary">Open folder</button>
+        <button id="close-btn" type="button" class="btn">Close</button>
+      </div>
+    </div>
+
+    <div id="error" class="error hidden">
+      <div id="error-title" class="error-title">Error</div>
+      <div id="error-message" class="error-message"></div>
+      <div class="error-actions">
+        <button id="error-close-btn" type="button" class="btn">Close</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="job-info" class="footer-text">job: —</span>
+  </footer>
+
+  <script src="progress.js"></script>
+</body>
+</html>

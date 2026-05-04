@@ -1,0 +1,29 @@
+YTDL-Kuzalo — How to install
+============================
+
+1. Download YTDL-KuzaloSetup.exe from this repo's Releases tab.
+
+2. Double-click it.
+
+   First run only: Windows SmartScreen may say "Windows protected your PC".
+   That's expected (the .exe isn't code-signed).
+   Click "More info" then "Run anyway".
+
+3. Step through the wizard:
+   - Pick your language (English / French / Spanish)
+   - Leave the two checkboxes unchecked unless you want a custom
+     download folder or a custom server port
+   - Click "Save and finish"
+
+4. Firefox opens automatically with the extension prompt.
+   Click "Add" then "OK".
+
+Done. Open any YouTube video — three buttons (Full / Video / Audio)
+appear next to the Like / Share row. Files land in your Windows
+Downloads folder, named "Title [VIDEOID].ext".
+
+The local server starts silently at every Windows login. To change
+settings later: Start Menu > Edit YTDL-Kuzalo settings.
+To uninstall: Start Menu > Uninstall YTDL-Kuzalo.
+
+Full docs: see README.md.

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>YTDL-Kuzalo</title>
+</head>
+<body>
+  <header>
+    <h1>YTDL-Kuzalo</h1>
+    <div id="status" class="status status-checking">Checking server...</div>
+  </header>
+
+  <main>
+    <div id="url-row">
+      <span class="url-label">URL:</span>
+      <span id="url" class="url"></span>
+    </div>
+
+    <div id="actions">
+      <button class="btn" data-mode="full"  type="button">
+        <span class="btn-icon">⬇</span>
+        <span class="btn-text">Video + Audio</span>
+      </button>
+      <button class="btn" data-mode="video" type="button">
+        <span class="btn-icon">🎬</span>
+        <span class="btn-text">Video only</span>
+      </button>
+      <button class="btn" data-mode="audio" type="button">
+        <span class="btn-icon">🎵</span>
+        <span class="btn-text">Audio only</span>
+      </button>
+    </div>
+
+    <div id="message" class="message hidden"></div>
+  </main>
+
+  <footer>
+    <span class="hint">Server: 127.0.0.1:7531</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

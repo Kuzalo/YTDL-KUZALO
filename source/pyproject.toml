@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ytdl-kuzalo"
+version = "1.0.3"
+description = "Local YouTube downloader. Preserves native quality, no re-encoding."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Kuzalo" }]
+license = { text = "MIT" }
+keywords = ["youtube", "downloader", "yt-dlp", "cli"]
+
+dependencies = [
+    "yt-dlp[default]>=2025.11.12",
+    "typer>=0.15.0",
+    "rich>=13.9.0",
+    "packaging>=24.0",
+    "flask>=3.0.0",
+]
+
+[project.scripts]
+ytdl-kuzalo = "ytdl_kuzalo.main:main"
+ytdlk = "ytdl_kuzalo.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ytdl_kuzalo"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ytdl_kuzalo", "README.md", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]

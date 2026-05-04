@@ -1,0 +1,69 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Virtual envs ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- IDE / editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Tests / linting ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Project-specific ---
+downloads/
+logs/
+*.log
+cookies.txt
+*.cookies
+
+# --- Build artifacts ---
+source/third_party/bin/    # ffmpeg/ffprobe/deno (~330 MB raw), fetched on demand
+source/build/
+source/dist/
+source/installer/Output/
+source/installer/YTDL-KuzaloSetup.exe
+
+# --- Distribution binaries ---
+# 144 MB > GitHub's 100 MB push limit. Distribute via GitHub Releases instead.
+/YTDL-KuzaloSetup.exe
+
+# --- Local tool artifacts ---
+.claude/
+CLAUDE.md
+.cursor/

@@ -1,0 +1,119 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #1a1a1a;
+  color: #f1f1f1;
+  width: 320px;
+}
+
+header {
+  padding: 14px 16px 8px;
+  border-bottom: 1px solid #2c2c2c;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ff6b6b;
+}
+
+.status {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  display: inline-block;
+}
+.status-checking { background: #2c2c2c; color: #aaa; }
+.status-ok       { background: #1f7a3f; color: #fff; }
+.status-busy     { background: #b07f1c; color: #fff; }
+.status-down     { background: #7a1f1f; color: #fff; }
+
+main { padding: 12px 16px; }
+
+#url-row {
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 12px;
+  word-break: break-all;
+  line-height: 1.4;
+}
+.url-label { color: #777; margin-right: 4px; }
+.url       { color: #ddd; }
+
+#actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #272727;
+  color: #f1f1f1;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  text-align: left;
+}
+.btn:hover:not(:disabled) {
+  background: #333;
+  border-color: #4a4a4a;
+}
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.btn-icon { font-size: 16px; min-width: 20px; text-align: center; }
+.btn-text { flex: 1; }
+
+.progress { margin-top: 14px; }
+.progress.hidden { display: none; }
+.progress-bar {
+  height: 6px;
+  background: #2c2c2c;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ff6b6b, #ffae42);
+  transition: width 0.2s ease;
+}
+.progress-text {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #ccc;
+  text-align: center;
+}
+
+.message {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  word-break: break-all;
+}
+.message.hidden { display: none; }
+.message.success { background: #15301f; color: #b9f0c8; }
+.message.error   { background: #3a1717; color: #f5b9b9; }
+.message.info    { background: #16243a; color: #b9d4f5; }
+
+footer {
+  padding: 8px 16px 12px;
+  border-top: 1px solid #2c2c2c;
+}
+.hint {
+  font-size: 11px;
+  color: #666;
+}

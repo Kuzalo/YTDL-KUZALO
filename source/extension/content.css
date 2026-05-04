@@ -1,0 +1,82 @@
+/* All classes namespaced with `ytdlk-` to avoid collisions with YouTube CSS. */
+
+.ytdlk-bar {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-left: 8px !important;
+  vertical-align: middle !important;
+}
+
+button.ytdlk-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  background: #272727 !important;
+  color: #f1f1f1 !important;
+  border: none !important;
+  border-radius: 18px !important;
+  font-family: "Roboto", "Arial", sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+
+button.ytdlk-btn:hover:not(:disabled) {
+  background: #3f3f3f !important;
+}
+
+button.ytdlk-btn:disabled {
+  cursor: wait !important;
+}
+
+button.ytdlk-btn.ytdlk-loading {
+  background: #1f4f7a !important;
+  color: #ffffff !important;
+}
+
+button.ytdlk-btn.ytdlk-success {
+  background: #1f7a3f !important;
+  color: #ffffff !important;
+}
+
+button.ytdlk-btn.ytdlk-error {
+  background: #7a1f1f !important;
+  color: #ffffff !important;
+}
+
+.ytdlk-btn-label {
+  display: inline-block !important;
+}
+
+/* Toast */
+.ytdlk-toast {
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 2147483647 !important;
+  max-width: 480px !important;
+  padding: 14px 18px !important;
+  color: #fff !important;
+  font-family: "Roboto", "Arial", sans-serif !important;
+  font-size: 14px !important;
+  border-radius: 8px !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35) !important;
+  word-break: break-all !important;
+  animation: ytdlk-toast-in 180ms ease-out !important;
+}
+
+.ytdlk-toast-success { background: #16a34a !important; }
+.ytdlk-toast-error   { background: #dc2626 !important; }
+.ytdlk-toast-info    { background: #2563eb !important; }
+
+@keyframes ytdlk-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
