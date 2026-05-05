@@ -4,13 +4,72 @@
 // ytdl-kuzalo Flask server. Required because content scripts on https://youtube.com
 // cannot fetch http://127.0.0.1 directly (mixed content policy).
 //
-// Flow now: trigger -> POST /download -> open a dedicated browser popup window
-// (progress/progress.html) which owns the SSE stream and the cancel-on-close logic.
+// Flow:
+//   trigger-download payload = {url, mode, codec, audio_format, cookies_from_browser}
+//   -> POST /download -> open progress popup window owning the SSE stream and
+//   the cancel-on-close logic (window close -> POST /jobs/<id>/cancel via
+//   browser.windows.onRemoved).
+//
+// Probe flow (lazy, on dropdown open):
+//   probe message -> fetch /probe -> cache by URL -> return formats info.
 
 const SERVER_BASE = "http://127.0.0.1:7531";
 const REQUEST_TIMEOUT_MS = 8000;
 const POPUP_WIDTH = 450;
 const POPUP_HEIGHT = 400;
+
+// ---------- probe cache ----------
+// Map<cleanedUrl, FormatInfo>. Never expires within a browser session;
+// LRU-evicted past PROBE_CACHE_MAX entries.
+const PROBE_CACHE_MAX = 50;
+const PROBE_TIMEOUT_MS = 15000;
+const probeCache = new Map();
+
+function cacheGet(url) {
+  if (!probeCache.has(url)) return null;
+  // Re-insert to mark as recently-used (Map preserves insertion order).
+  const v = probeCache.get(url);
+  probeCache.delete(url);
+  probeCache.set(url, v);
+  return v;
+}
+
+function cacheSet(url, info) {
+  if (probeCache.has(url)) probeCache.delete(url);
+  probeCache.set(url, info);
+  while (probeCache.size > PROBE_CACHE_MAX) {
+    const oldestKey = probeCache.keys().next().value;
+    probeCache.delete(oldestKey);
+  }
+}
+
+async function probeFormats(url, cookiesFromBrowser) {
+  const cached = cacheGet(url);
+  if (cached) return { ok: true, formats: cached, cached: true };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${SERVER_BASE}/probe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      mode: "cors",
+      credentials: "omit",
+      signal: controller.signal,
+      body: JSON.stringify({ url, cookies_from_browser: cookiesFromBrowser || "firefox" }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body || !body.ok) {
+      return { ok: false, error: (body && body.error) || `HTTP ${res.status}` };
+    }
+    cacheSet(url, body.formats);
+    return { ok: true, formats: body.formats, cached: false };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 if (typeof browser === "undefined") {
   // eslint-disable-next-line no-var, no-global-assign
@@ -106,6 +165,10 @@ browser.runtime.onMessage.addListener(async (msg) => {
 
   if (msg.type === "health") {
     return await checkHealth();
+  }
+
+  if (msg.type === "probe") {
+    return await probeFormats(msg.url, msg.cookies_from_browser);
   }
 
   if (msg.type === "trigger-download") {

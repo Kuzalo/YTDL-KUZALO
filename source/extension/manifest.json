@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "YTDL-Kuzalo",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Download YouTube videos via your local ytdl-kuzalo server. Native quality, no re-encoding.",
 
   "browser_specific_settings": {

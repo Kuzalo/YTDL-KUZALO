@@ -33,12 +33,13 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class DownloadOptions:
-    """User-facing knobs forwarded from the CLI."""
+    """User-facing knobs forwarded from the CLI / extension."""
 
     output_dir: Path | None = None
     quality: str = "best"
-    audio_format: str = "m4a"
-    container: str = "mp4"
+    audio_format: str = "original"   # was "m4a"; now matches the extension default
+    codec: str = "original"          # NEW — "original" | "h264"
+    container: str | None = None     # explicit override (CLI). None = honor codec's natural container.
     cookies_from_browser: str | None = None
     list_formats_only: bool = False
 
@@ -148,7 +149,7 @@ def download_video_only(
     config: Config = DEFAULT_CONFIG,
     console: Console | None = None,
 ) -> None:
-    """Best video stream only, native container preserved."""
+    """Best video stream only, native container preserved (mp4 if codec=h264)."""
     console = console or Console()
     out_dir = opts.output_dir or config.output_root
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +157,7 @@ def download_video_only(
 
     ydl_opts: dict[str, Any] = {
         **_common_opts(template, opts),
-        "format": build_video_only_selector(opts.quality),
+        "format": build_video_only_selector(opts.quality, opts.codec),
         "postprocessors": [{"key": "FFmpegMetadata"}],
     }
     _run_download(ydl_opts, url, console)
@@ -168,7 +169,7 @@ def download_audio(
     config: Config = DEFAULT_CONFIG,
     console: Console | None = None,
 ) -> None:
-    """Best audio stream. m4a/opus = remux (lossless), mp3 = re-encode 320k."""
+    """Best audio stream. mp3 = re-encode 320k. original/m4a/opus = lossless remux."""
     console = console or Console()
     out_dir = opts.output_dir or config.output_root
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -182,6 +183,7 @@ def download_audio(
             "preferredcodec": "mp3",
             "preferredquality": "320",
         })
+    # "original": no audio post-processor at all. Native container preserved.
     postprocessors.append({"key": "FFmpegMetadata"})
 
     ydl_opts: dict[str, Any] = {
@@ -198,14 +200,26 @@ def download_full(
     config: Config = DEFAULT_CONFIG,
     console: Console | None = None,
 ) -> None:
-    """Best video + best audio merged into the chosen container."""
+    """Best video + best audio. codec=original keeps native container; codec=h264 forces mp4."""
     console = console or Console()
     out_dir = opts.output_dir or config.output_root
     out_dir.mkdir(parents=True, exist_ok=True)
     template = str(out_dir / "%(title)s [%(id)s].%(ext)s")
 
-    container = opts.container.lower()
-    embed_thumb = container != "mkv"
+    # Container resolution:
+    #   - explicit opts.container (CLI override) wins
+    #   - codec=h264 -> forced mp4
+    #   - codec=original -> don't pass merge_output_format (yt-dlp picks native)
+    if opts.container:
+        merge_format: str | None = opts.container.lower()
+    elif opts.codec.lower() == "h264":
+        merge_format = "mp4"
+    else:
+        merge_format = None
+
+    # Thumbnail embed only works cleanly in mp4. Skip when target is unknown
+    # (codec=original) or non-mp4 to avoid post-processor errors.
+    embed_thumb = merge_format == "mp4"
 
     postprocessors: list[dict[str, Any]] = [{"key": "FFmpegMetadata"}]
     if embed_thumb:
@@ -213,11 +227,13 @@ def download_full(
 
     ydl_opts: dict[str, Any] = {
         **_common_opts(template, opts),
-        "format": build_full_selector(opts.quality),
-        "merge_output_format": container,
+        "format": build_full_selector(opts.quality, opts.codec),
         "writethumbnail": embed_thumb,
         "postprocessors": postprocessors,
     }
+    if merge_format is not None:
+        ydl_opts["merge_output_format"] = merge_format
+
     _run_download(ydl_opts, url, console)
 
 

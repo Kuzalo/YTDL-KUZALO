@@ -63,18 +63,18 @@ ListFormatsOpt = Annotated[
         help="List available formats only, do not download.",
     ),
 ]
-ContainerOpt = Annotated[
+CodecOpt = Annotated[
     str,
     typer.Option(
-        "--container",
-        help="Output container for merged downloads: mp4, mkv, webm.",
+        "--codec",
+        help="Video codec choice: original (best, native container) or h264 (.mp4 + AAC).",
     ),
 ]
 AudioFmtOpt = Annotated[
     str,
     typer.Option(
         "--format", "-f",
-        help="Audio format: m4a (remux, default), opus (remux), mp3 (re-encoded 320k).",
+        help="Audio format: original (native, default), m4a (remux), opus (remux), mp3 (re-encoded 320k).",
     ),
 ]
 
@@ -160,6 +160,7 @@ def _handle_download(action) -> None:
 def video(
     url: URLArg,
     quality: QualityOpt = "best",
+    codec: CodecOpt = "original",
     output_dir: OutputDirOpt = None,
     cookies_from_browser: CookiesOpt = None,
     list_formats_only: ListFormatsOpt = False,
@@ -173,6 +174,7 @@ def video(
     opts = DownloadOptions(
         output_dir=output_dir,
         quality=quality,
+        codec=codec,
         cookies_from_browser=cookies_from_browser,
     )
     _handle_download(lambda: download_video_only(url, opts, console=console))
@@ -181,12 +183,12 @@ def video(
 @app.command()
 def audio(
     url: URLArg,
-    audio_format: AudioFmtOpt = "m4a",
+    audio_format: AudioFmtOpt = "original",
     output_dir: OutputDirOpt = None,
     cookies_from_browser: CookiesOpt = None,
     list_formats_only: ListFormatsOpt = False,
 ) -> None:
-    """Download audio only. m4a/opus = lossless remux. mp3 = re-encoded 320k."""
+    """Download audio only. original = native container. mp3 = re-encoded 320k."""
     _setup_logging()
     _ensure_env()
     if list_formats_only:
@@ -204,7 +206,14 @@ def audio(
 def get(
     url: URLArg,
     quality: QualityOpt = "best",
-    container: ContainerOpt = "mp4",
+    codec: CodecOpt = "original",
+    container: Annotated[
+        str | None,
+        typer.Option(
+            "--container",
+            help="Force output container: mp4, mkv, webm. Default: native (depends on codec).",
+        ),
+    ] = None,
     output_dir: OutputDirOpt = None,
     cookies_from_browser: CookiesOpt = None,
     list_formats_only: ListFormatsOpt = False,
@@ -218,6 +227,7 @@ def get(
     opts = DownloadOptions(
         output_dir=output_dir,
         quality=quality,
+        codec=codec,
         container=container,
         cookies_from_browser=cookies_from_browser,
     )

@@ -34,10 +34,27 @@
   ];
 
   const MODES = [
-    { mode: "full",  label: "Full",  title: "Download video + audio",         icon: "⬇" },
-    { mode: "video", label: "Video", title: "Download video only (no audio)", icon: "🎬" },
-    { mode: "audio", label: "Audio", title: "Download audio only",            icon: "🎵" },
+    { mode: "full",  label: "Full",       title: "Download video + audio",         icon: "⬇" },
+    { mode: "video", label: "Video-only", title: "Download video only (no audio)", icon: "🎬" },
+    { mode: "audio", label: "Audio-only", title: "Download audio only",            icon: "🎵" },
   ];
+
+  // Static format options per mode. The "Original" item label is augmented at
+  // dropdown-open time with the probed codec/extension.
+  const FORMAT_OPTIONS = {
+    full: [
+      { id: "original", label: "Original",                          payload: { codec: "original" } },
+      { id: "h264",     label: "h264 + AAC - .mp4 (max 1080p)",     payload: { codec: "h264" } },
+    ],
+    video: [
+      { id: "original", label: "Original",                          payload: { codec: "original" } },
+      { id: "h264",     label: "h264 - .mp4 (max 1080p)",           payload: { codec: "h264" } },
+    ],
+    audio: [
+      { id: "original", label: "Original",                          payload: { audio_format: "original" } },
+      { id: "mp3",      label: "MP3",                               payload: { audio_format: "mp3" } },
+    ],
+  };
 
   // ---------- helpers ----------
 
@@ -88,16 +105,20 @@
 
   // ---------- click handler ----------
 
-  async function triggerDownload(btn, mode) {
+  async function triggerDownload(btn, mode, extraPayload) {
     const url = currentVideoUrl();
     setBtnState(btn, "loading", "Opening...");
 
+    const payload = {
+      url,
+      mode,
+      cookies_from_browser: "firefox",
+      ...(extraPayload || {}),
+    };
+
     let response;
     try {
-      response = await browser.runtime.sendMessage({
-        type: "trigger-download",
-        payload: { url, mode, cookies_from_browser: "firefox" },
-      });
+      response = await browser.runtime.sendMessage({ type: "trigger-download", payload });
     } catch (e) {
       setBtnState(btn, "error", "Err");
       showToast(`Cannot reach extension background: ${e}`, "error");
@@ -120,29 +141,127 @@
 
   // ---------- injection ----------
 
-  function makeButton(spec) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `${NS}-btn`;
-    btn.title = spec.title;
-    btn.dataset.origLabel = `${spec.icon} ${spec.label}`;
+  let openDropdown = null;
+
+  function closeOpenDropdown() {
+    if (openDropdown) {
+      openDropdown.remove();
+      openDropdown = null;
+    }
+  }
+
+  function makeDropdown(spec, anchorGroup) {
+    const dd = document.createElement("div");
+    dd.className = `${NS}-dropdown`;
+    dd.setAttribute("role", "menu");
+
+    FORMAT_OPTIONS[spec.mode].forEach((opt) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = `${NS}-dropdown-item`;
+      item.dataset.optId = opt.id;
+      item.setAttribute("role", "menuitem");
+      // Initial label; "Original" gets a spinner that gets replaced when probe resolves.
+      // Built via createElement (not innerHTML) so AMO validator stays clean —
+      // even though inputs are static today, manual DOM keeps it future-proof.
+      if (opt.id === "original") {
+        item.textContent = `${opt.label} `;
+        const spinner = document.createElement("span");
+        spinner.className = `${NS}-spinner`;
+        spinner.textContent = "⚙";
+        item.appendChild(spinner);
+      } else {
+        item.textContent = opt.label;
+      }
+      item.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const mainBtn = anchorGroup.querySelector(`.${NS}-btn-main`);
+        closeOpenDropdown();
+        triggerDownload(mainBtn, spec.mode, opt.payload);
+      });
+      dd.appendChild(item);
+    });
+
+    anchorGroup.appendChild(dd);
+    openDropdown = dd;
+
+    // Probe lazily and update the "Original" label when it resolves.
+    const url = currentVideoUrl();
+    browser.runtime.sendMessage({ type: "probe", url, cookies_from_browser: "firefox" })
+      .then((res) => {
+        // Dropdown may have closed before the probe resolved.
+        if (!dd.isConnected) return;
+        const origItem = dd.querySelector(`.${NS}-dropdown-item[data-opt-id="original"]`);
+        if (!origItem) return;
+        if (res && res.ok && res.formats) {
+          let suffix;
+          if (spec.mode === "full") {
+            const f = res.formats.full;
+            suffix = `${f.video_codec} + ${f.audio_codec} .${f.merged_ext}`;
+          } else if (spec.mode === "video") {
+            const f = res.formats.video_only;
+            suffix = `${f.video_codec} .${f.ext}`;
+          } else {
+            const f = res.formats.audio_only;
+            suffix = `${f.audio_codec} .${f.ext}`;
+          }
+          origItem.textContent = `Original (${suffix})`;
+        } else {
+          origItem.textContent = "Original (best codec)";
+        }
+      })
+      .catch(() => {
+        if (!dd.isConnected) return;
+        const origItem = dd.querySelector(`.${NS}-dropdown-item[data-opt-id="original"]`);
+        if (origItem) origItem.textContent = "Original (best codec)";
+      });
+  }
+
+  function makeButtonGroup(spec) {
+    const group = document.createElement("div");
+    group.className = `${NS}-btn-group`;
+
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = `${NS}-btn ${NS}-btn-main`;
+    main.title = spec.title;
+    main.dataset.origLabel = `${spec.icon} ${spec.label}`;
     const label = document.createElement("span");
     label.className = `${NS}-btn-label`;
     label.textContent = `${spec.icon} ${spec.label}`;
-    btn.appendChild(label);
-    btn.addEventListener("click", (e) => {
+    main.appendChild(label);
+    main.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      triggerDownload(btn, spec.mode);
+      closeOpenDropdown();
+      // Default click = first option of the mode (by convention, "original").
+      triggerDownload(main, spec.mode, FORMAT_OPTIONS[spec.mode][0].payload);
     });
-    return btn;
+    group.appendChild(main);
+
+    const caret = document.createElement("button");
+    caret.type = "button";
+    caret.className = `${NS}-caret`;
+    caret.title = "Choose format";
+    caret.textContent = "▾";
+    caret.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const wasOpenForThis = openDropdown && openDropdown.parentElement === group;
+      closeOpenDropdown();
+      if (!wasOpenForThis) makeDropdown(spec, group);
+    });
+    group.appendChild(caret);
+
+    return group;
   }
 
   function buildBar(anchor) {
     const bar = document.createElement("div");
     bar.className = `${NS}-bar`;
     bar.dataset[`${NS}Injected`] = "1";
-    MODES.forEach((spec) => bar.appendChild(makeButton(spec)));
+    MODES.forEach((spec) => bar.appendChild(makeButtonGroup(spec)));
     anchor.appendChild(bar);
   }
 
@@ -205,4 +324,13 @@
   // slips through (e.g. opening a /watch link in a tab that started on /home).
   // bootstrap() is a no-op when already injected, so this is essentially free.
   setInterval(bootstrap, 1500);
+
+  // Outside-click and Escape close any open dropdown.
+  document.addEventListener("click", (e) => {
+    if (!openDropdown) return;
+    if (!openDropdown.parentElement.contains(e.target)) closeOpenDropdown();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeOpenDropdown();
+  });
 })();

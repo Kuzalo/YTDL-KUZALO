@@ -240,20 +240,35 @@ Output: `YTDL-KuzaloSetup.exe` at the repo root (~145 MB).
 
 ## Version
 
-**1.0.3** — Latest release.
+**1.1.0** — Latest release.
 
-- **Cancel-on-close fixed.** Closing the progress window now reliably
-  cancels the running download. The previous `beforeunload` + `sendBeacon`
-  path was unreliable in popup windows (CORS preflight race during unload);
-  the cancel POST is now driven from the persistent background script via
-  `browser.windows.onRemoved`, which fires from a privileged extension
-  context unaffected by document teardown.
-- **Autostart fixed.** The Task Scheduler entry is now registered via
-  PowerShell's `Register-ScheduledTask` (Task Scheduler v2 COM API). The
-  previous `schtasks.exe /Create` path always requires admin and silently
-  failed under `PrivilegesRequired=lowest`, so in 1.0.0–1.0.2 the daemon
-  never auto-started at logon — users had to re-run the installer after
-  every reboot.
+- **Format picker per button.** Each button (Full, Video-only, Audio-only)
+  on YouTube and in the toolbar popup gets a small overlaid `▾` caret.
+  Click the main button to download with the default **Original** format
+  (best codec, native container — `.webm` for VP9+Opus, `.mp4` for AV1+AAC).
+  Click the caret to pick an alternative:
+  - **Full ▾** → `Original (codec + audio_codec .ext)` or `h264 + AAC - .mp4 (max 1080p)`
+  - **Video-only ▾** → `Original (codec .ext)` or `h264 - .mp4 (max 1080p)`
+  - **Audio-only ▾** → `Original (codec .ext)` or `MP3` (re-encoded 320 kbps CBR)
+- **Dynamic codec labels.** The "Original" entry is auto-populated with
+  the actual codec + extension of the streams YouTube serves for the
+  current video, via a new `POST /probe` endpoint that runs `yt-dlp
+  extract_info(download=False)` once per URL (LRU-cached in the
+  background script).
+- **"max 1080p" on h264 options.** YouTube doesn't serve H.264 above
+  1080p — for 4K/8K, pick Original (which pulls VP9 or AV1 automatically).
+- **Renames.** "Video" → "Video-only", "Audio" → "Audio-only".
+- **Default container change for Full mode.** Full now lands in the
+  source's native container (`.webm`/`.mp4`/`.mkv`) instead of forcing
+  remux to `.mp4`. Pick `h264 + AAC - .mp4` from the dropdown for the
+  old behavior with maximum compatibility.
+
+**1.0.3** fixed two latent bugs: closing the progress window now reliably
+cancels the download (background script + `windows.onRemoved` instead of
+`beforeunload`+`sendBeacon`), and the `YTDL-Kuzalo Daemon` Task Scheduler
+entry now registers via `Register-ScheduledTask` (Task Scheduler v2 COM
+API) instead of `schtasks.exe /Create` which silently failed under
+non-admin installs.
 
 **1.0.0** was the first public release. Bundles a Python runtime + Flask +
 yt-dlp + FFmpeg + FFprobe + Deno + a Mozilla-signed Firefox extension into

@@ -18,18 +18,27 @@
     </div>
 
     <div id="actions">
-      <button class="btn" data-mode="full"  type="button">
-        <span class="btn-icon">⬇</span>
-        <span class="btn-text">Video + Audio</span>
-      </button>
-      <button class="btn" data-mode="video" type="button">
-        <span class="btn-icon">🎬</span>
-        <span class="btn-text">Video only</span>
-      </button>
-      <button class="btn" data-mode="audio" type="button">
-        <span class="btn-icon">🎵</span>
-        <span class="btn-text">Audio only</span>
-      </button>
+      <div class="btn-group">
+        <button class="btn btn-main" data-mode="full" type="button">
+          <span class="btn-icon">⬇</span>
+          <span class="btn-text">Video + Audio</span>
+        </button>
+        <button class="caret" data-mode="full" type="button" title="Choose format">▾</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-main" data-mode="video" type="button">
+          <span class="btn-icon">🎬</span>
+          <span class="btn-text">Video-only</span>
+        </button>
+        <button class="caret" data-mode="video" type="button" title="Choose format">▾</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-main" data-mode="audio" type="button">
+          <span class="btn-icon">🎵</span>
+          <span class="btn-text">Audio-only</span>
+        </button>
+        <button class="caret" data-mode="audio" type="button" title="Choose format">▾</button>
+      </div>
     </div>
 
     <div id="message" class="message hidden"></div>

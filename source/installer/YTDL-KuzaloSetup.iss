@@ -5,7 +5,7 @@
 ; ============================================================================
 
 #define MyAppName        "YTDL-Kuzalo"
-#define MyAppVersion     "1.0.3"
+#define MyAppVersion     "1.1.0"
 #define MyAppPublisher   "Kuzalo"
 #define MyAppExeName     "ytdl-kuzalo-server.exe"
 #define MyAppCliName     "ytdl-kuzalo.exe"

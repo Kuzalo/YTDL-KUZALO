@@ -2,6 +2,7 @@
 
 Endpoints:
   GET  /health                     -> server status + busy flag
+  POST /probe                      -> {url} -> {ok, formats: {full, video_only, audio_only}}
   POST /download                   -> {url, mode, ...} -> {ok, job_id}; 409 if busy
   GET  /events/<job_id>            -> Server-Sent Events stream
   POST /jobs/<job_id>/cancel       -> request cancellation of a running job
@@ -131,7 +132,8 @@ def _build_ydl_opts(
     mode: str,
     url: str,
     quality: str,
-    container: str,
+    codec: str,
+    container: str | None,
     audio_format: str,
     cookies_from_browser: str | None,
     q: Queue,
@@ -158,15 +160,26 @@ def _build_ydl_opts(
         base["cookiesfrombrowser"] = (cookies_from_browser,)
 
     if mode == "full":
-        base["format"] = build_full_selector(quality)
-        base["merge_output_format"] = container
-        embed_thumb = container != "mkv"
+        base["format"] = build_full_selector(quality, codec)
+        # Container resolution mirrors downloader.download_full:
+        #   - explicit container wins
+        #   - codec=h264 -> forced mp4
+        #   - codec=original -> let yt-dlp pick native (no merge_output_format)
+        if container:
+            merge_format: str | None = container.lower()
+        elif codec.lower() == "h264":
+            merge_format = "mp4"
+        else:
+            merge_format = None
+        embed_thumb = merge_format == "mp4"
         base["writethumbnail"] = embed_thumb
         base["postprocessors"] = [{"key": "FFmpegMetadata"}]
         if embed_thumb:
             base["postprocessors"].append({"key": "EmbedThumbnail"})
+        if merge_format is not None:
+            base["merge_output_format"] = merge_format
     elif mode == "video":
-        base["format"] = build_video_only_selector(quality)
+        base["format"] = build_video_only_selector(quality, codec)
         base["postprocessors"] = [{"key": "FFmpegMetadata"}]
     else:
         base["format"] = build_audio_selector(audio_format)
@@ -193,6 +206,7 @@ def _run_download_thread(job: dict[str, Any]) -> None:
             mode=job["mode"],
             url=job["url"],
             quality=job["quality"],
+            codec=job["codec"],
             container=job["container"],
             audio_format=job["audio_format"],
             cookies_from_browser=job["cookies_from_browser"],
@@ -236,6 +250,51 @@ def _run_download_thread(job: dict[str, Any]) -> None:
                 _current_job = None
 
 
+def _pick_best_video(formats: list[dict]) -> dict | None:
+    """Highest-resolution video-only format (vcodec != none, acodec == none)."""
+    candidates = [f for f in formats if f.get("vcodec") not in (None, "none") and f.get("acodec") in (None, "none")]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda f: (f.get("height") or 0, f.get("tbr") or 0))
+
+
+def _pick_best_audio(formats: list[dict]) -> dict | None:
+    """Highest-bitrate audio-only format (acodec != none, vcodec == none)."""
+    candidates = [f for f in formats if f.get("acodec") not in (None, "none") and f.get("vcodec") in (None, "none")]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda f: (f.get("abr") or 0, f.get("tbr") or 0))
+
+
+def _short_codec(codec: str | None) -> str:
+    """Map yt-dlp codec strings to short labels: avc1.* -> H.264, vp09.* -> VP9, av01.* -> AV1, mp4a.* -> AAC, opus -> Opus."""
+    if not codec:
+        return "?"
+    c = codec.lower()
+    if c.startswith("avc1") or c.startswith("h264"):
+        return "H.264"
+    if c.startswith("vp09") or c == "vp9":
+        return "VP9"
+    if c.startswith("av01") or c == "av1":
+        return "AV1"
+    if c.startswith("mp4a") or c == "aac":
+        return "AAC"
+    if c == "opus":
+        return "Opus"
+    return c.split(".")[0].upper()
+
+
+def _merged_ext(video_ext: str, audio_ext: str) -> str:
+    """Mirror yt-dlp's merge container heuristic."""
+    if video_ext == audio_ext:
+        return video_ext
+    if video_ext == "mp4" and audio_ext in ("m4a", "mp4"):
+        return "mp4"
+    if video_ext == "webm" and audio_ext == "webm":
+        return "webm"
+    return "mkv"
+
+
 def create_app() -> Flask:
     app = Flask(__name__)
 
@@ -255,6 +314,7 @@ def create_app() -> Flask:
     @app.route("/jobs/<job_id>/cancel", methods=["OPTIONS"])
     @app.route("/open-folder", methods=["OPTIONS"])
     @app.route("/shutdown", methods=["OPTIONS"])
+    @app.route("/probe", methods=["OPTIONS"])
     def _preflight(job_id=None):
         return ("", 204)
 
@@ -269,6 +329,67 @@ def create_app() -> Flask:
             "version": __version__,
             "busy": busy,
             "current_job": current_id,
+        })
+
+    @app.route("/probe", methods=["POST"])
+    def probe():
+        data = request.get_json(silent=True) or {}
+        url = data.get("url")
+        if not url:
+            return jsonify({"ok": False, "error": "Missing 'url'"}), 400
+
+        ydl_opts: dict[str, Any] = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "noplaylist": True,
+            "extractor_args": {"youtube": {"player_client": ["default"]}},
+        }
+        cookies = data.get("cookies_from_browser")
+        if cookies:
+            ydl_opts["cookiesfrombrowser"] = (cookies,)
+
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except yt_dlp.utils.DownloadError as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
+        except Exception as e:  # noqa: BLE001
+            return jsonify({"ok": False, "error": f"Probe failed: {e}"}), 500
+
+        formats = (info or {}).get("formats") or []
+        if not formats:
+            return jsonify({"ok": False, "error": "No formats found"}), 404
+
+        best_v = _pick_best_video(formats)
+        best_a = _pick_best_audio(formats)
+
+        if best_v is None or best_a is None:
+            return jsonify({"ok": False, "error": "Missing video or audio stream"}), 404
+
+        full = {
+            "video_codec": _short_codec(best_v.get("vcodec")),
+            "audio_codec": _short_codec(best_a.get("acodec")),
+            "video_ext":   best_v.get("ext", "?"),
+            "audio_ext":   best_a.get("ext", "?"),
+            "merged_ext":  _merged_ext(best_v.get("ext", ""), best_a.get("ext", "")),
+        }
+        video_only = {
+            "video_codec": _short_codec(best_v.get("vcodec")),
+            "ext":         best_v.get("ext", "?"),
+        }
+        audio_only = {
+            "audio_codec": _short_codec(best_a.get("acodec")),
+            "ext":         best_a.get("ext", "?"),
+        }
+
+        return jsonify({
+            "ok": True,
+            "formats": {
+                "full":       full,
+                "video_only": video_only,
+                "audio_only": audio_only,
+            },
         })
 
     @app.route("/download", methods=["POST"])
@@ -296,8 +417,9 @@ def create_app() -> Flask:
                 "url": url,
                 "mode": mode,
                 "quality": data.get("quality", "best"),
-                "container": data.get("container", DEFAULT_CONFIG.default_container),
-                "audio_format": data.get("audio_format", DEFAULT_CONFIG.default_audio_format),
+                "codec": data.get("codec", "original"),
+                "container": data.get("container"),
+                "audio_format": data.get("audio_format", "original"),
                 "cookies_from_browser": data.get("cookies_from_browser"),
                 "queue": Queue(),
             }
