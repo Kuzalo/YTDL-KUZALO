@@ -240,7 +240,20 @@ Output: `YTDL-KuzaloSetup.exe` at the repo root (~145 MB).
 
 ## Version
 
-**1.1.0** — Latest release.
+**1.2.0** — Latest release.
+
+- **Fixes "HTTP Error 403: Forbidden" on full-quality downloads.** YouTube
+  started requiring a "PO token" on the default extraction client, which
+  blocked the best video/audio streams on many videos. Downloads now use the
+  `tv` client, which serves the same top-quality formats without that gate.
+- **Automatic yt-dlp updates.** The daemon keeps yt-dlp up to date on its own
+  (fetched into your user folder), so downloads keep working as YouTube
+  changes — no reinstall needed. If a download is ever blocked, it refreshes
+  yt-dlp and you can retry a few seconds later.
+- **Smaller fixes.** `doctor` now reports the yt-dlp version correctly, and
+  audio→MP3 no longer occasionally fails on a transient antivirus file lock.
+
+**1.1.0**
 
 - **Format picker per button.** Each button (Full, Video-only, Audio-only)
   on YouTube and in the toolbar popup gets a small overlaid `▾` caret.

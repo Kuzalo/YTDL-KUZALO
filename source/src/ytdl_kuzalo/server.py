@@ -50,11 +50,20 @@ def _clean_error(raw: str) -> tuple[str, str]:
         return ("invalid-url", "Invalid or unsupported URL.")
     if "requested format is not available" in low:
         return ("no-format", "Requested format unavailable for this video.")
+    if "http error 403" in low or "403: forbidden" in low:
+        return (
+            "stale-ytdlp",
+            "Download blocked (HTTP 403). yt-dlp is likely outdated after a "
+            "YouTube change — updating automatically in the background. "
+            "Please retry in a few seconds.",
+        )
     return ("download", clean[:500])
 
 import yt_dlp
 from flask import Flask, Response, jsonify, request, stream_with_context
 
+from . import updater
+from ._fileops import tolerate_transient_file_locks
 from .config import DEFAULT_CONFIG
 from .formats import (
     build_audio_selector,
@@ -69,6 +78,13 @@ SSE_KEEPALIVE_SECONDS = 15
 
 _lock = threading.Lock()
 _current_job: dict[str, Any] | None = None
+
+
+def get_busy() -> bool:
+    """True while a download is running. The updater uses this to re-exec the
+    daemon only when idle, never mid-download."""
+    with _lock:
+        return _current_job is not None
 
 
 def _phase_from_codec(info: dict[str, Any]) -> str:
@@ -152,7 +168,11 @@ def _build_ydl_opts(
         "no_warnings": False,
         "ignoreerrors": False,
         "noplaylist": True,
-        "extractor_args": {"youtube": {"player_client": ["default"]}},
+        # Force the "tv" client: YouTube now gates the default/web client's
+        # high-quality GVS URLs behind a PO token, returning HTTP 403 on the
+        # media download for many videos. The "tv" client serves the same
+        # best formats (e.g. AV1 401 + opus 251) with working URLs, no PO token.
+        "extractor_args": {"youtube": {"player_client": ["tv"]}},
         "progress_hooks": [_make_progress_hook(q, state, job)],
         "postprocessor_hooks": [_make_pp_hook(q, state, job)],
     }
@@ -196,6 +216,25 @@ def _build_ydl_opts(
     return base
 
 
+def _final_filepath(info: dict[str, Any] | None) -> str | None:
+    """Authoritative post-processing output path from a yt-dlp download result.
+
+    Don't trust the postprocessor hooks for the final path: yt-dlp fires the
+    'finished' hook with a snapshot of the info dict taken *before* the
+    post-processor ran, so e.g. FFmpegExtractAudio's own event still names the
+    pre-conversion file (.webm before mp3 extraction). The result's
+    requested_downloads[].filepath is updated to the final file, so it is the
+    reliable source — the last entry is the merged/converted output.
+    """
+    if not info:
+        return None
+    for d in reversed(info.get("requested_downloads") or []):
+        fp = d.get("filepath") or d.get("_filename")
+        if fp:
+            return fp
+    return info.get("filepath")
+
+
 def _run_download_thread(job: dict[str, Any]) -> None:
     """Run the actual download. Pushes events to job['queue'] until 'done' or 'error'."""
     global _current_job
@@ -219,9 +258,14 @@ def _run_download_thread(job: dict[str, Any]) -> None:
             _check_cancelled(job)
             title = (info or {}).get("title", "")
             q.put({"type": "metadata", "title": title})
-            ydl.download([job["url"]])
+            # tolerate_transient_file_locks: survive an AV/indexer lock on the
+            # ffmpeg post-processor's final rename (e.g. .temp.mp3 -> .mp3).
+            # download=True returns the result so we can read the authoritative
+            # final path (see _final_filepath) rather than the stale hook path.
+            with tolerate_transient_file_locks():
+                dl_result = ydl.extract_info(job["url"], download=True)
 
-        last_file = state.get("last_file")
+        last_file = _final_filepath(dl_result) or state.get("last_file")
         abs_file = str(Path(last_file).resolve()) if last_file else None
         q.put({
             "type": "done",
@@ -240,6 +284,10 @@ def _run_download_thread(job: dict[str, Any]) -> None:
             kind, message = _clean_error(e)
             q.put({"type": "error", "kind": kind, "message": message})
             logger.warning("Download error for job %s [%s]: %s", job["id"], kind, message)
+            if kind == "stale-ytdlp":
+                # 403 self-heal: stage the latest yt-dlp now so a retry (after
+                # the daemon re-execs when idle) uses a fresh copy.
+                updater.request_refresh_now()
     except Exception as e:  # noqa: BLE001
         kind, message = _clean_error(e)
         q.put({"type": "error", "kind": "unexpected", "message": message})
@@ -327,6 +375,7 @@ def create_app() -> Flask:
         return jsonify({
             "ok": True,
             "version": __version__,
+            "ytdlp_version": updater.current_version(),
             "busy": busy,
             "current_job": current_id,
         })
@@ -343,7 +392,11 @@ def create_app() -> Flask:
             "no_warnings": True,
             "skip_download": True,
             "noplaylist": True,
-            "extractor_args": {"youtube": {"player_client": ["default"]}},
+            # Force the "tv" client: YouTube now gates the default/web client's
+        # high-quality GVS URLs behind a PO token, returning HTTP 403 on the
+        # media download for many videos. The "tv" client serves the same
+        # best formats (e.g. AV1 401 + opus 251) with working URLs, no PO token.
+        "extractor_args": {"youtube": {"player_client": ["tv"]}},
         }
         cookies = data.get("cookies_from_browser")
         if cookies:
@@ -516,4 +569,7 @@ def create_app() -> Flask:
 def run_server(host: str = "127.0.0.1", port: int = 7531) -> None:
     """Run the Flask app in single-process, threaded mode."""
     app = create_app()
+    # Keep yt-dlp fresh at runtime so YouTube's periodic changes don't break
+    # downloads with 403s. Background-only; re-execs to apply (frozen) when idle.
+    updater.start_background_refresh(is_busy=get_busy)
     app.run(host=host, port=port, threaded=True, use_reloader=False)

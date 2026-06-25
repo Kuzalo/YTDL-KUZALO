@@ -107,6 +107,17 @@ def _write_crash_log(exc: BaseException) -> None:
 
 def main() -> int:
     try:
+        # Load a runtime-updated yt-dlp (if one was staged) BEFORE anything
+        # imports yt_dlp. promote_staged() applies a pending update here, while
+        # active/ is not yet import-locked; activate() puts it on sys.path so it
+        # shadows the stale copy frozen into the bundle.
+        from . import updater
+        try:
+            updater.promote_staged()
+            updater.activate()
+        except Exception:  # noqa: BLE001
+            pass  # any failure -> fall back to the frozen yt-dlp (the floor)
+
         port, _output = _configure_for_frozen()
         from .cli import _setup_logging
         _setup_logging()

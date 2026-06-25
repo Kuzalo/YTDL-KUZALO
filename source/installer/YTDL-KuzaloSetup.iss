@@ -5,7 +5,7 @@
 ; ============================================================================
 
 #define MyAppName        "YTDL-Kuzalo"
-#define MyAppVersion     "1.1.0"
+#define MyAppVersion     "1.2.0"
 #define MyAppPublisher   "Kuzalo"
 #define MyAppExeName     "ytdl-kuzalo-server.exe"
 #define MyAppCliName     "ytdl-kuzalo.exe"
@@ -14,6 +14,7 @@
 #define LegacyVbsName    "ytdl-kuzalo.vbs"
 #define ExtensionXpi     "ytdl-kuzalo.xpi"
 #define ExtensionId      "ytdl-kuzalo@local"
+#define CwsUrl           "https://chromewebstore.google.com/detail/ytdl-kuzalo/PLACEHOLDER"
 
 [Setup]
 AppId={{C7BABF5C-DD6F-47EE-9B35-E42E18ECF739}
@@ -24,7 +25,7 @@ PrivilegesRequired=lowest
 DefaultDirName={localappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-DisableFinishedPage=yes
+DisableFinishedPage=no
 DisableDirPage=yes
 DisableReadyPage=no
 OutputDir=.
@@ -63,6 +64,12 @@ Name: "{app}\Edit {#MyAppName} settings"; Filename: "{app}\{#MyAppWizardName}"
 Name: "{group}\Edit {#MyAppName} settings"; Filename: "{app}\{#MyAppWizardName}"
 Name: "{app}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
+
+; NOTE: the post-install "Install for Chrome / Edge / Brave" prompt was
+; removed. Only the Firefox extension ships today, and the Chrome Web Store
+; URL (CwsUrl above) is still a placeholder, so the checkbox would have opened
+; a broken page. Re-add a [Run]/[CustomMessages] block here once the Chromium
+; extension is actually published and CwsUrl points at a real listing.
 
 [Code]
 function GetUninstallString(): String;

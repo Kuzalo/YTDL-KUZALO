@@ -35,12 +35,22 @@ def _check_ytdlp(min_version: str) -> CheckResult:
     try:
         actual = pkg_version("yt-dlp")
     except PackageNotFoundError:
-        return CheckResult(
-            name="yt-dlp",
-            ok=False,
-            detail="not installed",
-            install_hint='python -m pip install "yt-dlp[default]"',
-        )
+        # Frozen bundle: PyInstaller collects yt_dlp into the PYZ without its
+        # .dist-info, so importlib.metadata can't see it. Fall back to the
+        # imported module's own version string (also reflects a runtime update).
+        try:
+            import yt_dlp  # noqa: PLC0415
+
+            actual = getattr(yt_dlp.version, "__version__", None)
+        except Exception:  # noqa: BLE001
+            actual = None
+        if not actual:
+            return CheckResult(
+                name="yt-dlp",
+                ok=False,
+                detail="not installed",
+                install_hint='python -m pip install "yt-dlp[default]"',
+            )
 
     try:
         if Version(actual) >= Version(min_version):

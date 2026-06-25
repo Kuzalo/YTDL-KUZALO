@@ -21,6 +21,7 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 
+from ._fileops import tolerate_transient_file_locks
 from .config import DEFAULT_CONFIG, Config
 from .formats import (
     build_audio_selector,
@@ -54,7 +55,9 @@ def _common_opts(output_template: str, opts: DownloadOptions) -> dict[str, Any]:
         # Always treat URLs as single videos. ?list=... params (especially RD* radio mixes)
         # would otherwise pull entire auto-generated playlists.
         "noplaylist": True,
-        "extractor_args": {"youtube": {"player_client": ["default"]}},
+        # "tv" client: avoids the HTTP 403 that the default/web client now hits on
+        # high-quality GVS URLs (PO-token gated). See server.py for the full note.
+        "extractor_args": {"youtube": {"player_client": ["tv"]}},
     }
     if opts.cookies_from_browser:
         common["cookiesfrombrowser"] = (opts.cookies_from_browser,)
@@ -134,7 +137,9 @@ def _run_download(ydl_opts: dict[str, Any], url: str, console: Console) -> None:
             "progress_hooks": [_make_progress_hook(progress, task, state)],
             "postprocessor_hooks": [_make_postprocessor_hook(progress, task, state)],
         }
-        with yt_dlp.YoutubeDL(merged_opts) as ydl:
+        # tolerate_transient_file_locks: survive an AV/indexer lock on the
+        # ffmpeg post-processor's final rename (e.g. .temp.mp3 -> .mp3) on Windows.
+        with yt_dlp.YoutubeDL(merged_opts) as ydl, tolerate_transient_file_locks():
             ydl.download([url])
         progress.update(task, description="[green]Done[/]")
 
@@ -242,7 +247,9 @@ def list_formats(url: str, cookies_from_browser: str | None = None) -> None:
     ydl_opts: dict[str, Any] = {
         "listformats": True,
         "quiet": False,
-        "extractor_args": {"youtube": {"player_client": ["default"]}},
+        # "tv" client: avoids the HTTP 403 that the default/web client now hits on
+        # high-quality GVS URLs (PO-token gated). See server.py for the full note.
+        "extractor_args": {"youtube": {"player_client": ["tv"]}},
     }
     if cookies_from_browser:
         ydl_opts["cookiesfrombrowser"] = (cookies_from_browser,)

@@ -246,6 +246,27 @@ def doctor() -> None:
 @app.command()
 def update() -> None:
     """Self-update yt-dlp to the latest version."""
+    from ._paths import is_frozen
+
+    if is_frozen():
+        # No pip in the frozen bundle: download the latest yt-dlp wheel into the
+        # writable runtime dir. The running daemon also does this automatically.
+        from . import updater
+
+        console.print("[cyan]Updating yt-dlp...[/]")
+        version = updater.stage_latest()
+        if not version:
+            err_console.print("[red]Update failed (network or PyPI unavailable).[/]")
+            raise typer.Exit(code=1)
+        if updater.promote_staged():
+            console.print(f"[green]yt-dlp updated to {version}.[/]")
+        else:
+            console.print(
+                f"[green]yt-dlp {version} staged.[/] "
+                "Restart the daemon (or log out/in) to load it."
+            )
+        return
+
     console.print("[cyan]Updating yt-dlp...[/]")
     result = subprocess.run(
         [sys.executable, "-m", "pip", "install", "-U", "yt-dlp[default]"],

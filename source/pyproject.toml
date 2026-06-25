@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ytdl-kuzalo"
-version = "1.1.0"
+version = "1.2.0"
 description = "Local YouTube downloader. Preserves native quality, no re-encoding."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,7 +13,7 @@ license = { text = "MIT" }
 keywords = ["youtube", "downloader", "yt-dlp", "cli"]
 
 dependencies = [
-    "yt-dlp[default]>=2025.11.12",
+    "yt-dlp[default]>=2026.06.09",
     "typer>=0.15.0",
     "rich>=13.9.0",
     "packaging>=24.0",
